@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Structural termination proof of module_program.txt.
+cd "$(dirname "$0")"
+cycle="$(cat .current_cycle 2>/dev/null || true)"
+refinement="$(cat .current_refinement 2>/dev/null || true)"
+node="$(cat .current_node 2>/dev/null || true)"
+if [ -n "$cycle" ] && [ -n "$refinement" ] && [ -n "$node" ]; then
+  root="../$cycle/$refinement/$node"
+elif [ -n "$cycle" ] && [ -n "$node" ]; then
+  root="../$cycle/$node"
+else
+  root="."
+fi
+mkdir -p "$root/termination_checks"
+d=""
+for i in $(seq 1 9999); do
+  d="$root/termination_checks/run_$(printf "%03d" "$i")"
+  if mkdir "$d" 2>/dev/null; then break; fi
+  d=""
+done
+[ -n "$d" ] || { echo "could not allocate termination_checks/run_NNN" >&2; exit 1; }
+args=$("{{ python }}" -c 'import json,sys; print(json.dumps({"domain_file":"domain.pddl","module_program_file":"module_program.txt","output_dir":sys.argv[1],"{{ termination_max_features_key }}":{{ termination_max_features }},"{{ termination_use_incomplete_preprocessing_key }}":{{ termination_use_incomplete_preprocessing }},"{{ termination_witness_key }}":{{ termination_witness }}}))' "$d")
+printf '%s\n' "$args" > "$d/args.json"
+"{{ python }}" -m lmp.runtime.runir_cli prove-termination --args-json "$args" --result-json "$d/result.json" >"$d/stdout.txt" 2>"$d/stderr.txt"
+cat "$d/result.json"
+python3 -c 'import json,sys; sys.exit(0 if (json.load(open(sys.argv[1], encoding="utf-8")).get("primary") or {}).get("successful") is True else 1)' "$d/result.json"

@@ -1,0 +1,28 @@
+Bootstrap: localimage
+From: base.sif
+
+# Ground SIWM: module-program search through the pyrunir bindings in base.sif.
+# Build from the repository root (see apptainer/build.sh).
+
+%files
+    apptainer/ground-siwm.py /planner/ground-siwm.py
+
+%post
+    chmod +x /planner/ground-siwm.py
+
+%runscript
+    exec /planner/ground-siwm.py "$@"
+
+%test
+    /planner/ground-siwm.py --help > /dev/null
+
+%labels
+    Name RunIR-Ground-SIWM
+    Description Ground SIWM module-program search implemented through the pyrunir Python bindings
+    Authors Dominik Drexler
+    SupportsDerivedPredicates yes
+    SupportsQuantifiedPreconditions yes
+    SupportsQuantifiedEffects yes
+
+%help
+    apptainer run siwm-ground.sif <domain.pddl> <task.pddl> <plan.out> <module-program.txt> [--max-time SECONDS]

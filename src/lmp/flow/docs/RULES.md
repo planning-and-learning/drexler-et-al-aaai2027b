@@ -1,0 +1,10 @@
+These hard rules apply to every step. They are non-negotiable.
+
+- **Do not capture multi-step subgoals via policy rules.** We learn general module programs that define immediate successors as subgoals; memory states and calls may organize the algorithm, but each rule should describe one justified transition.
+- **Structural termination is required.** A candidate is accepted only if `prove_termination` succeeds. Non-termination is a counterexample to fix, not a warning to ignore.
+- **One step is fixed.** Execute and prove consider immediate transitions only. There is no width or arity parameter to raise, lower, or infer.
+- **Do not subclass or narrow** the domain, generator, task family, tool options, or language. Do not hide generator parameters or redefine a benchmark subclass.
+- **Bounded-step features are banned.** Do not encode plan depth or reachability with separate 0-step, 1-step, 2-step, ... features, rules, phases, or names. Use a general distance, transitive-closure, count, or structural feature instead of unrolling a fixed number of steps.
+- **Top goal: Generality** — learn a module program that proves on the scaled training frontier, executes beyond it, and terminates structurally rather than merely fitting current tasks; **Soft goal 1: Total syntactic feature complexity** — among equally general correct programs, minimize the sum of the DL constructor-node counts of all declared feature expressions; **Soft goal 2: Memory-state control** — with equal secondary priority, maximize control flow through memory states so Boolean/numerical SCC projections stay small and the complete structural termination proof becomes maximally efficient; **Soft goal 3: Interpretable termination** — with equal secondary priority, prefer rules with Do bodies over rules with Sketch bodies because explicit Do bodies make structural termination proofs easier to interpret.
+
+You will emit only text. The orchestrator runs all tools, numbers and saves all files, and controls the loop. Follow the Output Contract exactly.

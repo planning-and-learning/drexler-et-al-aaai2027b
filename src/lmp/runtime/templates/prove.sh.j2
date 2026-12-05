@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Universally find solutions for module_program.txt on this workspace's problems/.
+cd "$(dirname "$0")"
+cycle="$(cat .current_cycle 2>/dev/null || true)"
+refinement="$(cat .current_refinement 2>/dev/null || true)"
+node="$(cat .current_node 2>/dev/null || true)"
+if [ -n "$cycle" ] && [ -n "$refinement" ] && [ -n "$node" ]; then
+  root="../$cycle/$refinement/$node"
+elif [ -n "$cycle" ] && [ -n "$node" ]; then
+  root="../$cycle/$node"
+else
+  root="."
+fi
+mkdir -p "$root/prove_checks"
+d=""
+for i in $(seq 1 9999); do
+  d="$root/prove_checks/run_$(printf "%03d" "$i")"
+  if mkdir "$d" 2>/dev/null; then break; fi
+  d=""
+done
+[ -n "$d" ] || { echo "could not allocate prove_checks/run_NNN" >&2; exit 1; }
+printf "%s\n" "${*:-(no note)}" > "$d/note.txt"
+cp module_program.txt "$d/module_program.txt"
+status=0
+for problem in problems/*.pddl; do
+  [ -e "$problem" ] || { echo "no problems/*.pddl found" >&2; exit 1; }
+  name="$(basename "$problem" .pddl)"
+  odir="$d/prove/$name"
+  mkdir -p "$odir"
+  args=$("{{ python }}" -c 'import json,sys; d={"domain_file":"domain.pddl","problem_file":sys.argv[1],"module_program_file":"module_program.txt","output_dir":sys.argv[2],"universal":True,"num_rollouts":{{ validation_num_rollouts }},"random_seed_start":0,"max_num_states":{{ trial_state_budget }},"max_time_seconds":{{ prove_max_time_s }},"{{ solution_witness_key }}":{{ solution_witness }},"{{ witness_trace_key }}":{{ witness_trace }},"{{ plan_trace_key }}":{{ plan_trace }},"{{ successors_key }}":{{ successors }}};
+if len(sys.argv) > 3 and sys.argv[3]: d["classifier_file"] = sys.argv[3];
+print(json.dumps(d))' "$problem" "$odir" "{{ unsolvability_classifier_file or '' }}")
+  printf '%s\n' "$args" > "$odir/args.json"
+  "{{ python }}" -m lmp.runtime.runir_cli find-solution --args-json "$args" --result-json "$odir/result.json" >"$odir/stdout.txt" 2>"$odir/stderr.txt" || status=1
+  cat "$odir/result.json"
+  python3 -c 'import json,sys; sys.exit(0 if (json.load(open(sys.argv[1], encoding="utf-8")).get("primary") or {}).get("successful") is True else 1)' "$odir/result.json" || status=1
+done
+exit "$status"

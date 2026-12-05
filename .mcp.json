@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "pytyr-planning": {
+      "args": [],
+      "command": ".venv/bin/pytyr-mcp",
+      "env": {
+        "PYTYR_MCP_OUTPUT_ROOT": "output_mcp",
+        "PYTYR_MCP_ROLE": "planning",
+        "PYTYR_MCP_WORKSPACE": ".."
+      }
+    }
+  }
+}

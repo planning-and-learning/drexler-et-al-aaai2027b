@@ -1,0 +1,83 @@
+Bootstrap: docker
+From: debian:13
+
+# Shared base of all images: pyyggdrasil, pypddl, pytyr and pyrunir built from
+# the source archives in vendor/. Build from the repository root (see
+# apptainer/build.sh). Only the Debian base image and its apt packages come
+# from the network; pip and CMake are cut off from it.
+
+%arguments
+    # Parallel compile jobs for pypddl, pytyr and pyrunir. Their translation
+    # units need several GB of memory each; raise with care.
+    JOBS=4
+
+%files
+    vendor/sdist /opt/src/sdist
+    vendor/native /opt/src/native
+    apptainer/use-vendored-native-sources.py /opt/src/use-vendored-native-sources.py
+
+%post
+    set -eu
+
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        build-essential \
+        cmake \
+        ninja-build \
+        python3 \
+        python3-dev \
+        python3-venv
+    rm -rf /var/lib/apt/lists/*
+
+    # From here on nothing may be downloaded: pip only sees the vendored
+    # archives and any other network access fails on a dead proxy.
+    export http_proxy=http://127.0.0.1:9
+    export https_proxy=http://127.0.0.1:9
+    export HTTP_PROXY=http://127.0.0.1:9
+    export HTTPS_PROXY=http://127.0.0.1:9
+    export PIP_NO_INDEX=1
+    export PIP_FIND_LINKS="/opt/build/wheels /opt/src/sdist"
+    export PIP_CACHE_DIR=/opt/build/pip-cache
+    export PIP_DISABLE_PIP_VERSION_CHECK=1
+    export YGGDRASIL_JOBS="$(nproc)"
+    export PYPDDL_JOBS={{ JOBS }}
+    export TYR_JOBS={{ JOBS }}
+    export RUNIR_JOBS={{ JOBS }}
+
+    mkdir -p /opt/build/wheels /opt/build/nanobind/ext/robin_map
+    python3 -m venv /opt/venv
+    PIP=/opt/venv/bin/pip
+
+    # pyyggdrasil: native dependencies from vendor/native instead of the web.
+    # nanobind's robin_map submodule is not part of its release archive.
+    tar xzf /opt/src/native/nanobind-*.tar.gz --strip-components=1 -C /opt/build/nanobind
+    tar xzf /opt/src/native/robin-map-*.tar.gz --strip-components=1 -C /opt/build/nanobind/ext/robin_map
+    tar xzf /opt/src/sdist/pyyggdrasil-*.tar.gz -C /opt/build
+    rm /opt/src/sdist/pyyggdrasil-*.tar.gz
+    python3 /opt/src/use-vendored-native-sources.py \
+        /opt/build/pyyggdrasil-* /opt/src/native /opt/build/nanobind
+    $PIP wheel --no-deps -w /opt/build/wheels /opt/build/pyyggdrasil-*
+
+    # Each native library is a build requirement of the next one. Building the
+    # wheels one by one lets the later builds reuse them instead of compiling
+    # their requirements again in every isolated build environment.
+    for package in pypddl pytyr pyrunir; do
+        $PIP wheel --no-deps -w /opt/build/wheels "$package"
+    done
+    $PIP install pyyggdrasil pypddl pytyr pyrunir
+
+    rm -rf /opt/build /opt/src
+
+%environment
+    export LC_ALL=C.UTF-8
+    export PATH=/opt/venv/bin:$PATH
+
+%test
+    set -e
+    python -c "import pyyggdrasil, pypddl, pytyr, pyrunir"
+
+%labels
+    Author Dominik Drexler
+    Description pyyggdrasil, pypddl, pytyr and pyrunir built from vendored sources

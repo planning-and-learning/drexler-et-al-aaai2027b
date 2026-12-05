@@ -1,0 +1,224 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,landscape,margin=0.6in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[strings]{underscore}
+\usepackage{hyperref}
+
+% Keep only argument-wrapping or formatting helpers; \meta marks syntax placeholders, while mathematical symbols are written directly for compact, LLM-readable source.
+\newcommand{\sem}[1]{\left(#1\right)^{\mathcal{I}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\meta}[1]{\ensuremath{\langle #1\rangle}}
+\newenvironment{compacttable}
+  {\begingroup\footnotesize\setlength{\tabcolsep}{3pt}}
+  {\endgroup}
+
+\title{Runir's Description Logic Feature Syntax and Semantics}
+\author{Dominik Drexler\\\href{mailto:dominik.drexler@liu.se}{dominik.drexler@liu.se}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Used Symbols}
+
+\begin{compacttable}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.16\textwidth}
+                  >{\raggedright\arraybackslash}p{0.78\textwidth}}
+\toprule
+Symbol & Meaning \\
+\midrule
+\endhead
+\meta{X} & Runir syntax placeholder for the serialization of semantic entity $X$; monospaced text is literal syntax \\
+$\mathcal{I}=(\Delta^{\mathcal{I}},\cdot^{\mathcal{I}})$ & relational structure with finite object universe $\Delta^{\mathcal{I}}$ \\
+$s$ & current planning state, represented as the set of true atoms \\
+$\gamma$ & goal literal set, containing positive and negative goal atoms \\
+$a,b,c,d$ & objects; quoted names in fillers, one-of, and nominal constructors must name declared domain constants \\
+$P,G$ & unary or binary predicate symbols, depending on whether they occur as concepts or roles \\
+$p$ & nullary predicate symbol \\
+$C,D$ & concepts, i.e., unary queries with denotation in $2^{\Delta^{\mathcal{I}}}$ \\
+$R,S$ & roles, i.e., binary queries with denotation in $2^{\Delta^{\mathcal{I}}\times\Delta^{\mathcal{I}}}$ \\
+$r,o$ & register symbols; $r\in\textsf{Reg}_C$ for concept registers and $o\in\textsf{Reg}_R$ for role registers \\
+$\rho_C,\rho_R$ & current concept and role register valuations in the active module context \\
+$n$ & natural number, $n\in\mathbb{N}$ \\
+$n_a$ & finite number of listed object constants \\
+$\sem{E}$ & denotation of expression $E$ in $\mathcal{I}$ under the current state/goal context \\
+\bottomrule
+\end{longtable}
+\end{compacttable}
+
+\section{Preliminaries}
+
+A \emph{relational structure} is an interpretation
+$\mathcal{I}=(\Delta^{\mathcal{I}},\cdot^{\mathcal{I}})$ with finite, possibly empty object universe $\Delta^{\mathcal{I}}$.
+Each quoted name used by an object constructor must name a declared domain
+constant $a$ and denotes $\sem{a}\in\Delta^{\mathcal{I}}$; problem-local
+objects are not accepted in these constructors.
+Each unary predicate $P$ denotes a relation $\sem{P}\subseteq\Delta^{\mathcal{I}}$;
+each binary predicate $R$ denotes a relation $\sem{R}\subseteq\Delta^{\mathcal{I}}\times\Delta^{\mathcal{I}}$.
+
+For planning, a state $s$ and goal literal set $\gamma$ induce the available
+atomic relations. State atoms define current relations, and goal literals
+define signed goal relations:
+\[
+  \sem{P_s}=\{a\mid P(a)\in s\},\quad
+  \sem{R_s}=\{(a,b)\mid R(a,b)\in s\},\quad
+  \sem{P_g^+}=\{a\mid P(a)\in\gamma\},\quad
+  \sem{P_g^-}=\{a\mid \neg P(a)\in\gamma\}.
+\]
+Binary goal relations $R_g^+$ and $R_g^-$ are defined analogously from
+$R(a,b)$ and $\neg R(a,b)$ in $\gamma$.
+
+A \emph{concept} $C$ is a unary query with denotation $\sem{C}\subseteq\Delta^{\mathcal{I}}$.
+A \emph{role} $R$ is a binary query with denotation
+$\sem{R}\subseteq\Delta^{\mathcal{I}}\times\Delta^{\mathcal{I}}$. Boolean features denote truth values;
+numerical features denote nonnegative integers or $\infty$, with $n<\infty$
+for every $n\in\mathbb{N}$.
+
+Inside a module, feature expressions are additionally evaluated in a typed
+register context
+\[
+  \kappa=(\rho_C,\rho_R),
+\]
+where the register valuations are partial maps
+\[
+  \rho_C:\textsf{Reg}_C \rightharpoonup \Delta^{\mathcal{I}},
+  \qquad
+  \rho_R:\textsf{Reg}_R \rightharpoonup
+  (\Delta^{\mathcal{I}}\times\Delta^{\mathcal{I}}).
+\]
+Here $\textsf{Reg}_C$ and $\textsf{Reg}_R$ are the concept and role registers
+declared by the module. A register stores one selected object or object pair;
+an unbound register denotes the empty concept or role. Undeclared references
+are parse errors.
+
+The tables show canonical formatter output. Inside modules, register references
+use their declared names; zero-based category-local numeric references are also
+accepted, and are required for standalone Ext expressions that have no module
+declarations available.
+
+The iterated composition $(\sem{R})^n$ is defined by
+\[
+  (\sem{R})^0 = \{(d,d) \mid d\in\Delta^{\mathcal{I}}\},
+  \qquad
+  (\sem{R})^{n+1} = (\sem{R})^n \circ \sem{R}.
+\]
+
+Every constructor has exactly the operands displayed below; binary forms must
+be nested to combine more operands. The lists in \code{c_fillers} and
+\code{c_one_of} are nonempty lists of quoted domain-constant names.
+
+\section{Concept Constructors}
+
+\begin{compacttable}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\textwidth}
+                  >{\centering\arraybackslash}p{0.14\textwidth}
+                  >{\raggedright\arraybackslash}p{0.28\textwidth}
+                  >{\raggedright\arraybackslash}p{0.35\textwidth}}
+\toprule
+Name & Abstract Syntax & Runir Syntax Schema & Semantics \\
+\midrule
+\endhead
+Top & $\top$ & \code{(c_top)} & $\sem{\top} = \Delta^{\mathcal{I}}$  \\
+Bottom & $\bot$ & \code{(c_bot)} & $\sem{\bot} = \emptyset$  \\
+Atomic state concept & $P$ & \code{(c_atomic_state "\meta{P}")} & $\sem{P} = \{ a \in \Delta^{\mathcal{I}} \mid P(a) \in s \}$  \\
+Positive atomic goal concept & $G^+$ & \code{(c_atomic_goal "\meta{G}" true)} & $\sem{{G^+}} = \{ a \in \Delta^{\mathcal{I}} \mid G(a) \in \gamma \}$  \\
+Negative atomic goal concept & $G^-$ & \code{(c_atomic_goal "\meta{G}" false)} & $\sem{{G^-}} = \{ a \in \Delta^{\mathcal{I}} \mid \neg G(a) \in \gamma \}$  \\
+Intersection & $C \sqcap D$ & \code{(c_and \meta{C} \meta{D})} & $\sem{C \sqcap D} = \sem{C} \cap \sem{D}$  \\
+Union & $C \sqcup D$ & \code{(c_or \meta{C} \meta{D})} & $\sem{C \sqcup D} = \sem{C} \cup \sem{D}$  \\
+Negation & $\neg C$ & \code{(c_not \meta{C})} & $\sem{\neg C} = \Delta^{\mathcal{I}} \setminus \sem{C}$  \\
+Value restriction & $\forall R.C$ & \code{(c_all \meta{R} \meta{C})} & $\sem{\forall R.C} = \{ a \in \Delta^{\mathcal{I}} \mid \forall b.\,(a,b)\in\sem{R} \Rightarrow b\in\sem{C} \}$  \\
+Existential quantification & $\exists R.C$ & \code{(c_some \meta{R} \meta{C})} & $\sem{\exists R.C} = \{ a \in \Delta^{\mathcal{I}} \mid \exists b.\,(a,b)\in\sem{R} \land b\in\sem{C} \}$  \\
+At-least number restriction & $\geq n\,R$ & \code{(c_at_least \meta{n} \meta{R})} & $\sem{\geq n\,R} = \{ a \in \Delta^{\mathcal{I}} \mid |\{ b \in \Delta^{\mathcal{I}} \mid (a,b)\in\sem{R} \}| \geq n \}$  \\
+At-most number restriction & $\leq n\,R$ & \code{(c_at_most \meta{n} \meta{R})} & $\sem{\leq n\,R} = \{ a \in \Delta^{\mathcal{I}} \mid |\{ b \in \Delta^{\mathcal{I}} \mid (a,b)\in\sem{R} \}| \leq n \}$  \\
+Exact number restriction & $= n\,R$ & \code{(c_exactly \meta{n} \meta{R})} & $\sem{= n\,R} = \{ a \in \Delta^{\mathcal{I}} \mid |\{ b \in \Delta^{\mathcal{I}} \mid (a,b)\in\sem{R} \}| = n \}$  \\
+Qualified at-least restriction & $\geq n\,R.C$ & \code{(c_at_least \meta{n} \meta{R} \meta{C})} & $\sem{\geq n\,R.C} = \{ a \in \Delta^{\mathcal{I}} \mid |\{ b \in \Delta^{\mathcal{I}} \mid (a,b)\in\sem{R} \land b\in\sem{C} \}| \geq n \}$  \\
+Qualified at-most restriction & $\leq n\,R.C$ & \code{(c_at_most \meta{n} \meta{R} \meta{C})} & $\sem{\leq n\,R.C} = \{ a \in \Delta^{\mathcal{I}} \mid |\{ b \in \Delta^{\mathcal{I}} \mid (a,b)\in\sem{R} \land b\in\sem{C} \}| \leq n \}$  \\
+Qualified exact restriction & $= n\,R.C$ & \code{(c_exactly \meta{n} \meta{R} \meta{C})} & $\sem{= n\,R.C} = \{ a \in \Delta^{\mathcal{I}} \mid |\{ b \in \Delta^{\mathcal{I}} \mid (a,b)\in\sem{R} \land b\in\sem{C} \}| = n \}$  \\
+Same-as / agreement & $R \doteq S$ & \code{(c_same_as \meta{R} \meta{S})} & $\sem{R \doteq S} = \{ a \in \Delta^{\mathcal{I}} \mid \forall b.\,(a,b)\in\sem{R} \Leftrightarrow (a,b)\in\sem{S} \}$  \\
+Role-value map & $R \subseteq S$ & \code{(c_subset \meta{R} \meta{S})} & $\sem{R \subseteq S} = \{ a \in \Delta^{\mathcal{I}} \mid \forall b.\,(a,b)\in\sem{R} \Rightarrow (a,b)\in\sem{S} \}$  \\
+Role fillers & $R:\{a_1,\ldots,a_{n_a}\}$ & \code{(c_fillers \meta{R} "\meta{a_1}" \(\ldots\) "\meta{a_{n_a}}")} & $\sem{R:\{a_1,\ldots,a_{n_a}\}} = \{ a \in \Delta^{\mathcal{I}} \mid \{\sem{a_1},\ldots,\sem{a_{n_a}}\} \subseteq \{ b \in \Delta^{\mathcal{I}} \mid (a,b)\in\sem{R} \} \}$  \\
+One-of & $\{a_1,\ldots,a_{n_a}\}$ & \code{(c_one_of "\meta{a_1}" \(\ldots\) "\meta{a_{n_a}}")} & $\sem{\{a_1,\ldots,a_{n_a}\}} = \{\sem{a_1},\ldots,\sem{a_{n_a}}\}$  \\
+Nominal & $\{a\}$ & \code{(c_nominal "\meta{a}")} & $\sem{\{a\}} = \{\sem{a}\}$  \\
+Concept register & $r$ & \code{(c_register \meta{r})} & $\sem{r}=\{\rho_C(r)\}$ when bound, and $\emptyset$ otherwise  \\
+\bottomrule
+\end{longtable}
+\end{compacttable}
+
+\section{Role Constructors}
+
+\begin{compacttable}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\textwidth}
+                  >{\centering\arraybackslash}p{0.14\textwidth}
+                  >{\raggedright\arraybackslash}p{0.28\textwidth}
+                  >{\raggedright\arraybackslash}p{0.35\textwidth}}
+\toprule
+Name & Abstract Syntax & Runir Syntax Schema & Semantics \\
+\midrule
+\endhead
+Universal role & $U$ & \code{(r_universal)} & $\sem{U} = \Delta^{\mathcal{I}} \times \Delta^{\mathcal{I}}$  \\
+Atomic state role & $P$ & \code{(r_atomic_state "\meta{P}")} & $\sem{P} = \{ (a,b) \in \Delta^{\mathcal{I}} \times \Delta^{\mathcal{I}} \mid P(a,b) \in s \}$  \\
+Positive atomic goal role & $G^+$ & \code{(r_atomic_goal "\meta{G}" true)} & $\sem{{G^+}} = \{ (a,b) \in \Delta^{\mathcal{I}} \times \Delta^{\mathcal{I}} \mid G(a,b) \in \gamma \}$  \\
+Negative atomic goal role & $G^-$ & \code{(r_atomic_goal "\meta{G}" false)} & $\sem{{G^-}} = \{ (a,b) \in \Delta^{\mathcal{I}} \times \Delta^{\mathcal{I}} \mid \neg G(a,b) \in \gamma \}$  \\
+Intersection & $R \sqcap S$ & \code{(r_and \meta{R} \meta{S})} & $\sem{R \sqcap S} = \sem{R} \cap \sem{S}$  \\
+Union & $R \sqcup S$ & \code{(r_or \meta{R} \meta{S})} & $\sem{R \sqcup S} = \sem{R} \cup \sem{S}$  \\
+Complement & $\neg R$ & \code{(r_complement \meta{R})} & $\sem{\neg R} = (\Delta^{\mathcal{I}} \times \Delta^{\mathcal{I}}) \setminus \sem{R}$  \\
+Inverse & $R^{-}$ & \code{(r_inverse \meta{R})} & $\sem{R^{-}} = \{(b,a)\in\Delta^{\mathcal{I}}\times\Delta^{\mathcal{I}} \mid (a,b)\in\sem{R}\}$  \\
+Composition & $R \circ S$ & \code{(r_composition \meta{R} \meta{S})} & $\sem{R \circ S} = \{(a,c) \mid \exists b.\,(a,b)\in\sem{R} \land (b,c)\in\sem{S}\}$  \\
+Transitive closure & $R^{+}$ & \code{(r_transitive_closure \meta{R})} & $\sem{R^{+}} = \bigcup_{n\geq 1}(\sem{R})^n$  \\
+Reflexive-transitive closure & $R^{*}$ & \code{(r_reflexive_transitive_closure \meta{R})} & $\sem{R^{*}} = \bigcup_{n\geq 0}(\sem{R})^n$  \\
+Role restriction & $R|C$ & \code{(r_restriction \meta{R} \meta{C})} & $\sem{R|C} = \sem{R} \cap (\Delta^{\mathcal{I}} \times \sem{C})$  \\
+Identity & $\mathrm{id}(C)$ & \code{(r_identity \meta{C})} & $\sem{\mathrm{id}(C)} = \{(d,d) \mid d\in\sem{C}\}$  \\
+Role register & $o$ & \code{(r_register \meta{o})} & $\sem{o}=\{\rho_R(o)\}$ when bound, and $\emptyset$ otherwise  \\
+\bottomrule
+\end{longtable}
+\end{compacttable}
+
+\section{Boolean Constructors}
+
+\begin{compacttable}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\textwidth}
+                  >{\centering\arraybackslash}p{0.14\textwidth}
+                  >{\raggedright\arraybackslash}p{0.28\textwidth}
+                  >{\raggedright\arraybackslash}p{0.35\textwidth}}
+\toprule
+Name & Abstract Syntax & Runir Syntax Schema & Semantics \\
+\midrule
+\endhead
+Positive atomic state predicate & $\mathrm{holds}(p)$ & \code{(b_atomic_state "\meta{p}" true)} & $\mathrm{true}$ iff there exists an atom $p() \in s$  \\
+Negative atomic state predicate & $\neg\mathrm{holds}(p)$ & \code{(b_atomic_state "\meta{p}" false)} & $\mathrm{true}$ iff no current atom with predicate $p$ is true in the state  \\
+Positive atomic goal predicate & $\mathrm{goal}(p)$ & \code{(b_atomic_goal "\meta{p}" true)} & $\mathrm{true}$ iff $p() \in \gamma$  \\
+Negative atomic goal predicate & $\neg\mathrm{goal}(p)$ & \code{(b_atomic_goal "\meta{p}" false)} & $\mathrm{true}$ iff $\neg p() \in \gamma$  \\
+Non-empty concept & $C \neq \emptyset$ & \code{(b_nonempty \meta{C})} & $\mathrm{true}$ iff $\sem{C} \neq \emptyset$  \\
+Non-empty role & $R \neq \emptyset$ & \code{(b_nonempty \meta{R})} & $\mathrm{true}$ iff $\sem{R} \neq \emptyset$  \\
+\bottomrule
+\end{longtable}
+\end{compacttable}
+
+\section{Numerical Constructors}
+
+\begin{compacttable}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\textwidth}
+                  >{\centering\arraybackslash}p{0.14\textwidth}
+                  >{\raggedright\arraybackslash}p{0.28\textwidth}
+                  >{\raggedright\arraybackslash}p{0.35\textwidth}}
+\toprule
+Name & Abstract Syntax & Runir Syntax Schema & Semantics \\
+\midrule
+\endhead
+Concept count & $|C|$ & \code{(n_count \meta{C})} & $|\sem{C}|$  \\
+Role count & $|R|$ & \code{(n_count \meta{R})} & $|\sem{R}|$  \\
+Role distance & $d_R(C,D)$ & \code{(n_distance \meta{C} \meta{R} \meta{D})} & $\min\{n \in \mathbb{N} \mid (\sem{C} \times \sem{D}) \cap (\sem{R})^n \neq \emptyset\}$, or $\infty$ if empty  \\
+\bottomrule
+\end{longtable}
+\end{compacttable}
+
+The base description-logic notation follows Appendix~1, Section~A1.2 of
+\emph{The Description Logic Handbook}, edited by Franz Baader, Deborah L.
+McGuinness, Daniele Nardi, and Peter F. Patel-Schneider. Registers, planning
+atoms, and Runir syntax are implementation-specific extensions.
+
+\end{document}

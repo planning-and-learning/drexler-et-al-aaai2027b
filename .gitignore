@@ -1,0 +1,51 @@
+__pycache__/
+*.py[cod]
+
+.venv/
+
+out/
+
+*.sif
+output_*/
+workspace_*/
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+runs/
+/runs-*/
+/heldout-*/
+results*/
+/experiments/data/
+
+venv/
+env/
+ENV/
+.env
+.env.*
+.coverage
+coverage.xml
+htmlcov/
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Too large for GitHub; part of the Zenodo archive
+# (see apptainer/fetch-large-archives.sh).
+/vendor/data/planning-benchmarks-data-v0.0.3.tar.gz
+/vendor/native/boost_1_84_0.tar.gz
+*.part
+# Repacked from src/lmp by apptainer/build.sh.
+/vendor/sdist/learning_module_programs-*.tar.gz
+/zenodo/
+/zenodo-upload/
+# Data archives: attached to the GitHub release and part of the Zenodo
+# record, not tracked in git.
+/runs-*.zip
+/heldout-*.zip
+/experiments/data-*.zip

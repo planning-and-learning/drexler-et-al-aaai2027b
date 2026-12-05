@@ -1,0 +1,28 @@
+Bootstrap: localimage
+From: base.sif
+
+# Lifted SIWM: module-program search through the pyrunir bindings in base.sif.
+# Build from the repository root (see apptainer/build.sh).
+
+%files
+    apptainer/lifted-siwm.py /planner/lifted-siwm.py
+
+%post
+    chmod +x /planner/lifted-siwm.py
+
+%runscript
+    exec /planner/lifted-siwm.py "$@"
+
+%test
+    /planner/lifted-siwm.py --help > /dev/null
+
+%labels
+    Name RunIR-Lifted-SIWM
+    Description Lifted SIWM module-program search implemented through the pyrunir Python bindings
+    Authors Dominik Drexler
+    SupportsDerivedPredicates yes
+    SupportsQuantifiedPreconditions yes
+    SupportsQuantifiedEffects yes
+
+%help
+    apptainer run siwm-lifted.sif <domain.pddl> <task.pddl> <plan.out> <module-program.txt> [--max-time SECONDS]

@@ -1,0 +1,103 @@
+# Held-out OOD task generation
+
+The learning result is sealed. Generate only held-out planning-task configurations
+for later cluster evaluation. Do not execute, prove, terminate, edit files, run
+scripts, or call tools. Return declarative JSON only.
+
+Propose exactly {{ batch_size }} distinct configurations. Each must:
+
+- use only parameters accepted by the generator signature and satisfy its source constraints;
+- have non-seed parameters absent from training;
+- differ as a complete configuration from every earlier held-out proposal;
+- scale moderately beyond the observed training configurations;
+- increase difficulty gradually, avoiding extreme parameter jumps; and
+- plausibly produce a valid task.
+
+## Frozen winner
+
+Path:
+
+```text
+{{ winner_path }}
+```
+
+```module-program
+{{ winner_text }}
+```
+
+## Domain and generator
+
+Domain: `{{ domain_path }}`
+```pddl
+{{ domain_text }}
+```
+
+
+Generator: `{{ generator_path }}`
+
+Signature:
+
+```text
+{{ generator_signature }}
+```
+
+Source:
+
+```python
+{{ generator_source }}
+```
+
+Configurations with the same non-seed parameters are the same training scale.
+Different seeds may be used for the same new held-out scale.
+
+## Training configurations (seed abstracted)
+
+```json
+{{ training_configs }}
+```
+
+## Prior adversary proposal summary
+
+```json
+{{ proposal_history }}
+```
+
+## Last Proposed Task Outcome
+
+```json
+{{ last_task_outcome }}
+```
+
+Use this outcome to resize the next task upward after acceptance or downward
+after invalid generation or rejection.
+
+## Accepted held-out configurations grouped by scale
+
+```json
+{{ accepted_tasks }}
+```
+
+## Previous rejection
+
+```text
+{{ rejection }}
+```
+
+Round: {{ proposal_round }} of {{ max_proposal_rounds }}
+Target: {{ target_count }} tasks
+Accepted: {{ accepted_count }}
+Remaining: {{ remaining_count }}
+
+Return exactly one fenced JSON object whose `configs` array contains exactly
+{{ batch_size }} non-empty generator configurations:
+
+```json
+{
+  "verdict": "PROBE",
+  "intent": "short description of the moderate scaling step",
+  "configs": [
+    {"<generator_param>": "<json value>"}
+  ],
+  "notes": "optional rationale"
+}
+```

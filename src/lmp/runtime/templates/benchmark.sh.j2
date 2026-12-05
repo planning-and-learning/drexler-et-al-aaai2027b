@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Generate ONE new TRAINING task, solvability-check it, and add it to problems/.
+cd "$(dirname "$0")"
+cfg="${1:-}"
+if [ -z "$cfg" ]; then echo "usage: ./benchmark.sh JSON_CONFIG" >&2; exit 2; fi
+cycle="$(cat .current_cycle 2>/dev/null || true)"
+refinement="$(cat .current_refinement 2>/dev/null || true)"
+node="$(cat .current_node 2>/dev/null || true)"
+if [ -z "$cycle" ] || [ -z "$node" ]; then
+  echo "no active node markers; wait for the orchestrator to enter a phase" >&2
+  exit 2
+fi
+if [ -n "$refinement" ]; then
+  node_output="../$cycle/$refinement/$node"
+else
+  node_output="../$cycle/$node"
+fi
+base="$node_output/generated_batches"
+mkdir -p "$base"
+work=""
+for i in $(seq 1 9999); do
+  work="$base/batch_$(printf "%03d" "$i")"
+  if mkdir "$work" 2>/dev/null; then break; fi
+  work=""
+done
+[ -n "$work" ] || { echo "could not allocate generated_batches/batch_NNN" >&2; exit 1; }
+args=$("{{ python }}" -c 'import json,sys; print(json.dumps({"domain_name":sys.argv[1],"output_dir":sys.argv[2],"batch_name":"b","configs":[json.loads(sys.argv[3])]}))' "{{ domain_name }}" "$work/sample" "$cfg")
+"{{ python }}" -c 'import json,sys; from pathlib import Path; from lmp.runtime.config import RunConfig; from lmp.runtime.planning_api import generate_benchmark_tasks; args=json.loads(sys.argv[1]); result=generate_benchmark_tasks(RunConfig(domain_name=args["domain_name"]), output_dir=Path(args["output_dir"]), batch_name=args["batch_name"], configs=args["configs"]); Path(sys.argv[2]).write_text(json.dumps(result, indent=2, sort_keys=True)+"\n", encoding="utf-8")' "$args" "$work/gen_result.json" >"$work/gen_stdout.txt" 2>"$work/gen_stderr.txt" || { echo "generation failed:"; cat "$work/gen_result.json" 2>/dev/null || true; cat "$work/gen_stderr.txt"; exit 1; }
+python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1], encoding="utf-8")).get("status") == "success" else 1)' "$work/gen_result.json" || { echo "generation failed:"; cat "$work/gen_result.json"; exit 1; }
+problem_file=$(python3 -c 'import json,sys; from pathlib import Path; d=json.load(open(sys.argv[1], encoding="utf-8")); items=d.get("items") or []; primary=d.get("primary") or {}; item=items[0] if items else {}; path=item.get("path") or (str(Path(primary.get("problem_dir", "")) / item.get("name", "")) if item.get("name") else ""); print(path)' "$work/gen_result.json")
+domain_file=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print((d.get("primary") or {}).get("domain_path", ""))' "$work/gen_result.json")
+[ -n "$problem_file" ] && [ -f "$problem_file" ] || { echo "no problem generated; see $work"; exit 1; }
+[ -n "$domain_file" ] && [ -f "$domain_file" ] || { echo "no generated domain; see $work"; exit 1; }
+"{{ python }}" -c 'import json,sys; from pathlib import Path; from lmp.runtime.planning_api import find_satisficing_plan_result; result=find_satisficing_plan_result(domain_file=sys.argv[1], problem_file=sys.argv[2], output_dir=sys.argv[3], max_num_states={{ plan_state_budget }}, max_time_seconds={{ plan_max_time }}); Path(sys.argv[4]).write_text(json.dumps(result, indent=2, sort_keys=True)+"\n", encoding="utf-8")' "$domain_file" "$problem_file" "$work/solv" "$work/solv_result.json" >"$work/solv_stdout.txt" 2>"$work/solv_stderr.txt"
+python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1], encoding="utf-8")).get("solved") is True else 1)' "$work/solv_result.json" || { echo "task not solvable within budget (not added):"; cat "$work/solv_result.json"; cat "$work/solv_stderr.txt" >&2; exit 1; }
+mkdir -p problems
+added=0
+dst=""
+for i in $(seq 1 9999); do
+  candidate="problems/bench_$(printf "%03d" "$i").pddl"
+  if ( set -C; : > "$candidate" ) 2>/dev/null; then
+    dst="$candidate"
+    break
+  fi
+done
+[ -n "$dst" ] || { echo "could not allocate problems/bench_NNN.pddl" >&2; exit 1; }
+cat "$problem_file" > "$dst"
+echo "added $dst (from $work)"
+added=$((added+1))
+[ "$added" -gt 0 ] || { echo "no problem generated; see $work"; exit 1; }

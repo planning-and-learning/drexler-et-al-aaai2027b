@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Print a concrete ground-truth PLAN for ONE training problem.
+cd "$(dirname "$0")"
+p="${1:-}"
+case "$p" in */*) echo "plan.sh: problem name must be a file in problems/, not a path" >&2; exit 2;; esac
+if [ -z "$p" ] || [ ! -f "problems/$p" ]; then echo "usage: ./plan.sh <one of the files in problems/>"; ls problems; exit 2; fi
+cycle="$(cat .current_cycle 2>/dev/null || true)"
+refinement="$(cat .current_refinement 2>/dev/null || true)"
+node="$(cat .current_node 2>/dev/null || true)"
+if [ -z "$cycle" ] || [ -z "$node" ]; then
+  echo "no active node markers; wait for the orchestrator to enter a phase" >&2
+  exit 2
+fi
+if [ -n "$refinement" ]; then
+  node_output="../$cycle/$refinement/$node"
+else
+  node_output="../$cycle/$node"
+fi
+base="$node_output/plan_checks"
+mkdir -p "$base"
+work=""
+for i in $(seq 1 9999); do
+  work="$base/run_$(printf "%03d" "$i")"
+  if mkdir "$work" 2>/dev/null; then break; fi
+  work=""
+done
+[ -n "$work" ] || { echo "could not allocate plan_checks/run_NNN" >&2; exit 1; }
+mkdir "$work/problem" "$work/out"
+cp "problems/$p" "$work/problem/"
+"{{ python }}" -c 'import json,sys; from pathlib import Path; from lmp.runtime.planning_api import find_satisficing_plan_result; result=find_satisficing_plan_result(domain_file="domain.pddl", problem_file=sys.argv[1], output_dir=sys.argv[2], include_plan_text=True, max_num_states={{ plan_state_budget }}, max_time_seconds={{ plan_max_time }}); Path(sys.argv[3]).write_text(json.dumps(result, indent=2, sort_keys=True)+"\n", encoding="utf-8")' "$work/problem/$p" "$work/out" "$work/plan_result.json" >"$work/plan_stdout.txt" 2>"$work/plan_stderr.txt"
+rc=$?
+cat "$work"/out/task.json 2>/dev/null || true
+if [ "$rc" -ne 0 ]; then cat "$work/plan_result.json" 2>/dev/null || true; cat "$work/plan_stderr.txt" >&2; fi
+exit "$rc"

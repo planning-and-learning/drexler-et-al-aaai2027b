@@ -1,0 +1,136 @@
+## PHASE: BENCHMARK PROPOSE
+
+Study the current module program/domain context and return one adversarial generator
+batch. Before proposing it, read the current module program path, generator
+source path, the promoted learning-pool problem paths, and rejection/frontier
+context needed to identify plausible module-program
+weaknesses. The listed problems are exactly the tasks previously handed to the
+generator; no transient probe task is exposed. Do not run `benchmark.sh`,
+`execute.sh`, `prove.sh`, `terminate.sh`, call MCP, or edit files.
+
+## Current Module Program Path
+
+```text
+{{ current_artifact_path }}
+```
+
+## Current Module Program
+
+```module-program
+{{ current_artifact }}
+```
+
+## Input File Paths
+
+```json
+{{ input_file_paths }}
+```
+
+{{ input_file_contract }}
+
+## Configuration History
+
+```psv
+{{ configuration_history }}
+```
+
+This is the complete first-seen set of seedless configurations proposed so far.
+
+## Generator Signature
+
+```text
+{{ generator_signature }}
+```
+
+Use only keyword arguments accepted by this signature. Do not invent aliases for parameter names.
+
+## Generator Source Path
+
+```text
+{{ generator_source.path }}
+```
+
+## Generator Source
+
+```python
+{{ generator_source.source }}
+```
+
+Use the generator implementation, not only the signature, to infer validity constraints such as `return None`, parser errors, minimum resource requirements, and parameter relations. The proposed config should satisfy those source-level constraints unless the intent is explicitly to test rejection behavior.
+
+## Immediately Previous Proposed Task Outcome
+
+```psv
+{{ last_task_outcome }}
+```
+
+Use the current policy and previous outcome to formulate the next attack.
+Target a concrete policy flaw with complete configurations no larger than
+necessary to expose it. Scale parameters only when scale is part of the failure
+hypothesis, and keep unrelated dimensions minimal. Use multiple configurations
+to isolate relevant conditions, not as a size progression. Simplify
+configurations that were invalid, unsolvable, or over-budget before retrying.
+
+## Rejection From Previous Proposal
+
+```text
+{{ rejection }}
+```
+
+## Proved Frontier
+
+```json
+{{ proved_frontier }}
+```
+
+## max_successful_benchmark_rounds
+
+```text
+{{ max_successful_benchmark_rounds }}
+```
+
+## adversary_round
+
+```text
+{{ adversary_round }}
+```
+
+## Orchestrator Task Sampling
+
+```text
+generator_accepts_seed: {{ generator_accepts_seed }}
+next_task_seed: {{ adversary_task_seed_cursor }}
+max_seed_attempts_per_config: {{ adversary_max_seed_attempts }}
+counterexample_task_cap_per_config: {{ adversary_batch_size }}
+unverifiable_task_cap_per_config: {{ adversary_max_unverifiable_tasks }}
+```
+
+If the generator accepts `seed`, the orchestrator—not you—instantiates each
+configuration over the next fresh, disjoint seed window
+`[next_task_seed, next_task_seed + max_seed_attempts_per_config)`. If it does
+not accept `seed`, the orchestrator instantiates that configuration exactly
+once.
+
+Return one fenced JSON object whose `configs` array contains exactly {{ adversary_num_configs }}
+non-empty, seedless generator configuration(s):
+
+```json
+{
+  "verdict": "PROBE",
+  "intent": "one short attack hypothesis",
+  "configs": [
+    {"<complete generator config>": "<json value>"}
+  ],
+  "notes": "optional short rationale"
+}
+```
+
+Use `verdict: PROBE` unless no plausible attack remains. Each configuration is one
+complete attack hypothesis: put every condition required by that hypothesis into
+the same configuration instead of distributing preconditions across configs. Do
+not set `seed`; the orchestrator assigns deterministic task-generation seeds and
+tests the resulting solvable probes until {{ adversary_batch_size }} distinct
+counterexample task(s) have been collected per configuration, or until that
+configuration reaches {{ adversary_max_unverifiable_tasks }} resource-limited
+tasks or exhausts its seed-attempt window. Other configurations continue
+independently.

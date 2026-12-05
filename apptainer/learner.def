@@ -1,0 +1,75 @@
+Bootstrap: localimage
+From: base.sif
+
+# The learning loop on top of base.sif. Build from the repository root (see
+# apptainer/build.sh). Nothing is downloaded: pip only sees vendor/sdist.
+
+%files
+    vendor/sdist /opt/src/sdist
+    vendor/data /opt/src/data
+
+%post
+    set -eu
+
+    export http_proxy=http://127.0.0.1:9
+    export https_proxy=http://127.0.0.1:9
+    export HTTP_PROXY=http://127.0.0.1:9
+    export HTTPS_PROXY=http://127.0.0.1:9
+    export PIP_NO_INDEX=1
+    export PIP_FIND_LINKS=/opt/src/sdist
+    export PIP_CACHE_DIR=/opt/src/pip-cache
+    export PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP=/opt/venv/bin/pip
+
+    # The native libraries are already installed; their sdists must not be
+    # picked up again as build requirements.
+    rm /opt/src/sdist/pyyggdrasil-*.tar.gz /opt/src/sdist/pypddl-[0-9]*.tar.gz \
+        /opt/src/sdist/pytyr-[0-9]*.tar.gz /opt/src/sdist/pyrunir-[0-9]*.tar.gz
+
+    # The loop's dependencies, each built from its sdist. `lab` is left out:
+    # only experiments/ uses it, so the loop itself is installed --no-deps.
+    $PIP install pyrunir-mcp pytyr-mcp pypddl-datasets pocketflow jinja2
+
+    # The loop reads docs/*.tex relative to its source tree, so it is unpacked
+    # and installed in place rather than copied into site-packages.
+    mkdir -p /opt/learning-module-programs
+    tar xzf /opt/src/sdist/learning_module_programs-*.tar.gz --strip-components=1 \
+        -C /opt/learning-module-programs
+    $PIP install --no-deps --editable /opt/learning-module-programs
+
+    # Benchmark data that pypddl-datasets would otherwise download on first use.
+    mkdir -p /opt/pypddl-datasets/data
+    tar xzf /opt/src/data/planning-benchmarks-data-*.tar.gz -C /opt/pypddl-datasets/data
+
+    # Mount points for the host's LLM CLI (see apptainer/run.sh).
+    mkdir -p /opt/host/codex /opt/host/claude
+    touch /opt/host/claude/claude
+
+    rm -rf /opt/src
+
+%environment
+    export LC_ALL=C.UTF-8
+    export PATH=/opt/venv/bin:/opt/host/codex/bin:/opt/host/claude:$PATH
+    export PYPDDL_DATASETS_DATA=/opt/pypddl-datasets/data
+
+%runscript
+    exec learn-module-programs "$@"
+
+%test
+    set -e
+    python -c "import pyrunir_mcp, pytyr_mcp, pypddl_datasets, pocketflow, jinja2, lmp"
+    learn-module-programs --help > /dev/null
+    learning-module-programs-test-data --help > /dev/null
+    learn-module-programs-stability --help > /dev/null
+
+%labels
+    Author Dominik Drexler
+    Description Learner for memory-extended Runir module programs
+
+%help
+    Run the learning loop (binds the host's codex/claude CLI):
+        apptainer/run.sh --domain_name barman --backend codex
+
+    Other entry points:
+        apptainer/run.sh --exec learning-module-programs-test-data --run-dir <run>
+        apptainer/run.sh --exec learn-module-programs-stability --domain_name barman

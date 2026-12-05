@@ -1,0 +1,133 @@
+% Learning Module Programs flow: current design of record.
+%
+% Compile: pdflatex state_machine.tex
+\documentclass[tikz,border=14pt]{standalone}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\begin{document}
+\begin{tikzpicture}[
+    >={Stealth[round]},
+    state/.style={draw,rounded corners,minimum width=27mm,minimum height=8.5mm,
+                  font=\small,align=center},
+    agent/.style={state,fill=yellow!18,draw=yellow!45!black,line width=0.75pt},
+    tool/.style={state,fill=blue!7,draw=blue!50!black,line width=0.75pt},
+    control/.style={state,fill=gray!12,draw=gray!55!black,line width=0.75pt},
+    terminal/.style={state,fill=green!14,draw=green!45!black,line width=0.8pt},
+    failure/.style={state,fill=red!10,draw=red!60!black,line width=0.8pt},
+    legend/.style={draw,rounded corners,font=\scriptsize,align=center,minimum width=23mm,minimum height=6mm},
+    loopbox/.style={draw,dashed,rounded corners,inner sep=4mm,line width=0.8pt},
+    boxlabel/.style={font=\footnotesize\itshape,fill=white,inner sep=1pt},
+    el/.style={font=\tiny,fill=white,inner sep=1pt},
+    loop/.style={->,thick,teal!60!black},
+    fwd/.style={->,thick,blue!60!black},
+    fb/.style={->,thick,orange!85!black},
+    err/.style={->,thick,red!65!black},
+    errbus/.style={thick,red!65!black},
+    ell/.style={el,text=teal!55!black},
+    elf/.style={el,text=orange!78!black},
+    elb/.style={el,text=blue!55!black},
+    ele/.style={el,text=red!65!black},
+  ]
+
+
+  % ===== generator stack =====
+  \node[control] (genter) {GeneratorEnter};
+  \node[agent, below=9mm of genter] (gevidence) {Evidence};
+  \node[agent, below=9mm of gevidence] (gpropose) {Propose};
+  \node[tool, below=9mm of gpropose] (greformat) {Reformat};
+  \node[tool, below=9mm of greformat] (gexecute) {Execute};
+  \node[tool, below=9mm of gexecute] (gprove) {Prove};
+  \node[tool, below=9mm of gprove] (gterminate) {Terminate};
+  \node[control, below=9mm of gterminate] (gexit) {GeneratorExit};
+
+  % ===== initialize =====
+  \node[terminal, right=72mm of genter] (init) {initialize};
+
+
+
+  % ===== legend =====
+  \node[legend,fill=yellow!18,draw=yellow!45!black,above=9mm of init,xshift=-36mm] (lagent) {agentic\\phase};
+  \node[legend,fill=blue!7,draw=blue!50!black,right=4mm of lagent] (ltool) {Python/MCP\\phase};
+  \node[legend,fill=gray!12,draw=gray!55!black,right=4mm of ltool] (lcontrol) {control\\phase};
+
+  % ===== adversary stack =====
+  \node[control, below=11mm of init] (venter) {AdversaryEnter};
+  \node[tool, below=9mm of venter] (vreformat) {Reformat};
+  \node[agent, below=9mm of vreformat] (vevidence) {Evidence};
+  \node[agent, below=9mm of vevidence] (vbenchprop) {Benchmark\\Propose};
+  \node[tool, below=9mm of vbenchprop] (vbenchcreate) {Benchmark\\Create};
+  \node[tool, below=9mm of vbenchcreate] (vexecute) {Execute};
+  \node[tool, below=9mm of vexecute] (vprove) {Prove};
+  \node[tool, below=9mm of vprove] (vterminate) {Terminate};
+  \node[control, below=9mm of vterminate] (vexit) {AdversaryExit};
+
+  \node[terminal, below=12mm of vexit] (finalize) {finalize};
+  \coordinate (failx) at ($(gexit.east)!0.5!(vexit.west)$);
+  \node[failure] (failed) at (failx |- finalize) {failed};
+
+  % ===== internal generator edges =====
+  \draw[->] (genter) -- (gevidence);
+  \draw[->] (gevidence) -- node[el,right]{evidence report} (gpropose);
+  \draw[->] (gpropose) -- node[el,right,align=center]{candidate\\module program} (greformat);
+  \draw[->] (greformat) -- node[el,right]{ok} (gexecute);
+  \draw[->] (gexecute.south) -- node[el,right]{ok} (gprove.north);
+  \draw[->] (gprove.south) -- node[el,right]{solved} (gterminate.north);
+  \draw[->] (gterminate.south) -- node[el,right]{solved} (gexit.north);
+
+  \draw[loop] (greformat.west) -- ++(-10mm,0) coordinate(grc)
+        -- node[ell,sloped,above,pos=0.5]{parse error} (grc |- gevidence.west) -- (gevidence.west);
+  \draw[errbus] (greformat.east) -- node[ele,above]{tool error} (failx |- greformat.east);
+  \draw[loop] (gexecute.west) -- ++(-15mm,0) coordinate(gec)
+        -- node[ell,sloped,above,pos=0.5]{unsolved} (gec |- gevidence.west) -- (gevidence.west);
+  \draw[loop] (gprove.west) -- ++(-20mm,0) coordinate(gpc)
+        -- node[ell,sloped,above,pos=0.5]{unsolved} (gpc |- gevidence.west) -- (gevidence.west);
+  \draw[loop] (gterminate.west) -- ++(-25mm,0) coordinate(gtc)
+        -- node[ell,sloped,above,pos=0.5]{unsolved} (gtc |- gevidence.west) -- (gevidence.west);
+  \draw[errbus] (gexecute.east) -- node[ele,above]{tool error} (failx |- gexecute.east);
+  \draw[errbus] (gprove.east) -- node[ele,above]{tool error} (failx |- gprove.east);
+  \draw[errbus] (gterminate.east) -- node[ele,above]{tool error} (failx |- gterminate.east);
+
+  % ===== initialize -> adversary =====
+  \draw[->] (init) -- node[el,right,align=center]{empty module\\program} (venter);
+
+  % ===== internal adversary edges =====
+  \draw[->] (venter) -- (vreformat);
+  \draw[->] (vreformat) -- node[el,right]{ok} (vevidence);
+  \draw[->] (vevidence) -- node[el,right]{evidence report} (vbenchprop);
+  \draw[->] (vbenchprop) -- node[el,right,align=center]{candidate\\configs} (vbenchcreate);
+  \draw[->] (vbenchcreate) -- node[el,right,align=center]{solvable\\batch} (vexecute);
+  \draw[->] (vexecute.south) -- node[el,right,align=center]{ok /\ unsolved} (vprove.north);
+  \draw[->] (vprove.south) -- node[el,right]{solved} (vterminate.north);
+  \draw[->] (vterminate.south) -- node[el,right,align=center]{likely /\ unsolved} (vexit.north);
+
+  \draw[loop] (vbenchcreate.east) -- ++(11mm,0) coordinate(vbc)
+        -- node[ell,sloped,above,pos=0.5]{retry} (vbc |- vevidence.east) -- (vevidence.east);
+  \draw[loop] (vprove.east) -- ++(22mm,0) coordinate(vpc)
+        -- node[ell,sloped,above,pos=0.5]{unlikely} (vpc |- vevidence.east) -- (vevidence.east);
+  \draw[loop] (vterminate.east) -- ++(27mm,0) coordinate(vtc)
+        -- node[ell,sloped,above,pos=0.5]{unlikely} (vtc |- vevidence.east) -- (vevidence.east);
+  \draw[errbus] (vbenchcreate.west) -- node[ele,above]{tool error} (failx |- vbenchcreate.west);
+  \draw[errbus] (vreformat.west) -- node[ele,above]{parse / tool error} (failx |- vreformat.west);
+  \draw[errbus] (vexecute.west) -- node[ele,above]{tool error} (failx |- vexecute.west);
+  \draw[errbus] (vprove.west) -- node[ele,above]{tool error} (failx |- vprove.west);
+  \draw[errbus] (vterminate.west) -- node[ele,above]{tool error} (failx |- vterminate.west);
+  \draw[err] (failx |- vreformat.west) -- (failed.north);
+
+  % ===== adversary -> finalize =====
+  \draw[->] (vexit.south) -- node[el,right]{generalize} (finalize.north);
+
+  % ===== cross edges =====
+  \draw[fwd] (gexit.east) -- node[elb,above]{module program} ++(40mm,0) coordinate(policyc)
+        -- (policyc |- venter.west) -- (venter.west);
+  \draw[fb] (vexit.west) -- node[elf,above]{counterexample task} ++(-40mm,0) coordinate(cexc)
+        -- (cexc |- genter.east) -- (genter.east);
+
+  % ===== dashed boxes =====
+  \begin{scope}[on background layer]
+    \node[loopbox, fit=(genter)(gevidence)(gpropose)(greformat)(gexecute)(gprove)(gterminate)(gexit), fill=blue!4] (genbox) {};
+    \node[loopbox, fit=(venter)(vevidence)(vbenchprop)(vbenchcreate)(vreformat)(vexecute)(vprove)(vterminate)(vexit), fill=blue!4] (verbox) {};
+  \end{scope}
+  \node[boxlabel,anchor=south west] at ([yshift=0.5mm]genbox.north west) {generator};
+  \node[boxlabel,anchor=south west] at ([yshift=0.5mm]verbox.north west) {adversary};
+
+\end{tikzpicture}
+\end{document}

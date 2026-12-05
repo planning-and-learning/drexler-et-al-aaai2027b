@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Parse + canonicalize module_program.txt. Prints parser diagnostics on failure.
+cd "$(dirname "$0")"
+cycle="$(cat .current_cycle 2>/dev/null || true)"
+refinement="$(cat .current_refinement 2>/dev/null || true)"
+node="$(cat .current_node 2>/dev/null || true)"
+if [ -n "$cycle" ] && [ -n "$refinement" ] && [ -n "$node" ]; then
+  root="../$cycle/$refinement/$node"
+elif [ -n "$cycle" ] && [ -n "$node" ]; then
+  root="../$cycle/$node"
+else
+  root="."
+fi
+mkdir -p "$root/checks"
+d=""
+for i in $(seq 1 9999); do
+  d="$root/checks/check_$(printf "%03d" "$i")"
+  if mkdir "$d" 2>/dev/null; then break; fi
+  d=""
+done
+[ -n "$d" ] || { echo "could not allocate checks/check_NNN" >&2; exit 1; }
+cp module_program.txt "$d/module_program.txt"
+args=$("{{ python }}" -c 'import json,sys; print(json.dumps({"domain_file":"domain.pddl","module_program_file":"module_program.txt","output_dir":sys.argv[1]}))' "$d")
+printf '%s\n' "$args" > "$d/args.json"
+if ! "{{ python }}" -m lmp.runtime.runir_cli reformat-module-program --args-json "$args" --result-json "$d/result.json" >"$d/stdout.txt" 2>"$d/stderr.txt"; then
+  "{{ python }}" -c 'import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+stdout = (p / "stdout.txt").read_text(encoding="utf-8", errors="replace") if (p / "stdout.txt").exists() else ""
+stderr = (p / "stderr.txt").read_text(encoding="utf-8", errors="replace") if (p / "stderr.txt").exists() else ""
+message = (stderr or stdout or "parser/reformat check failed").strip()
+data = {"tool": "runir.ps.ext.reformat_module_program", "category": "parser_error", "message": message}
+(p / "error.json").write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+(p / "error.md").write_text("# Parser/reformat error\n\n```text\n" + message + "\n```\n", encoding="utf-8")
+' "$d"
+  cat "$d/stdout.txt"
+  cat "$d/stderr.txt" >&2
+  exit 1
+fi
+cat "$d/result.json"
